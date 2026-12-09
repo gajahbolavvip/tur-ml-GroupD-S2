@@ -1,28 +1,27 @@
-import { createPublicClient } from '@/lib/supabase/public'
-import { getActiveTournament } from '@/lib/data'
-import { PageHeader, NoTournament } from '@/components/ui'
-import AwardList from '@/components/AwardList'
+import { loadContext, logIfError } from '@/lib/site'
+import AwardGrid from '@/components/site/AwardGrid'
+import { PageTitle, NoTournament } from '@/components/site/bits'
 
-export const metadata = { title: 'Savage' }
 export const dynamic = 'force-dynamic'
+export const metadata = { title: 'Savage' }
 
 export default async function SavagePage() {
-  const sb = createPublicClient()
-  const tournament = await getActiveTournament(sb)
-  if (!tournament) return <NoTournament />
+  const { sb, tournament: t } = await loadContext()
+  if (!t) return <NoTournament />
 
-  const { data: players } = await sb
+  const { data, error } = await sb
     .from('players')
-    .select('id, ign, photo_url, savage_count, teams!inner(name, short_name, logo_url, tournament_id)')
-    .eq('teams.tournament_id', tournament.id)
+    .select('id,ign,photo_url,savage_count,teams!inner(id,name,short_name,logo_url,tournament_id)')
+    .eq('teams.tournament_id', t.id)
     .gt('savage_count', 0)
     .order('savage_count', { ascending: false })
     .order('ign')
+  logIfError('savage', error)
 
   return (
-    <>
-      <PageHeader title="Daftar Savage" subtitle="Diurutkan dari jumlah terbanyak" />
-      <AwardList players={players || []} field="savage_count" unit="Savage" />
-    </>
+    <div className="s-wrap">
+      <PageTitle title="Savage" />
+      <AwardGrid players={data || []} field="savage_count" unit="Savage" />
+    </div>
   )
 }

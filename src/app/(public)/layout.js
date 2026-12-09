@@ -1,18 +1,25 @@
-import Navbar from '@/components/Navbar'
-import Footer from '@/components/Footer'
-import { createPublicClient } from '@/lib/supabase/public'
-import { getActiveTournament } from '@/lib/data'
+import { Oswald, Barlow } from 'next/font/google'
+import '../site.css'
+import SiteHeader from '@/components/site/SiteHeader'
+import SiteFooter from '@/components/site/SiteFooter'
+import { loadContext } from '@/lib/site'
+import { SITE_NAME } from '@/lib/constants'
 
+// Selalu ambil data terbaru (tidak di-cache), supaya perubahan admin langsung tampil.
 export const dynamic = 'force-dynamic'
 
+const heading = Oswald({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-heading', display: 'swap' })
+const body = Barlow({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], variable: '--font-body', display: 'swap' })
+
 export default async function PublicLayout({ children }) {
-  const tournament = await getActiveTournament(createPublicClient())
+  const { tournament } = await loadContext()
+  const name = tournament?.name || SITE_NAME
 
   return (
-    <>
-      <Navbar name={tournament?.name} logoUrl={tournament?.logo_url} />
-      <main className="container-page py-8">{children}</main>
-      <Footer name={tournament?.name} />
-    </>
+    <div className={`site ${heading.variable} ${body.variable}`}>
+      <SiteHeader name={name} logoUrl={tournament?.logo_url} />
+      <main>{children}</main>
+      <SiteFooter name={name} />
+    </div>
   )
 }

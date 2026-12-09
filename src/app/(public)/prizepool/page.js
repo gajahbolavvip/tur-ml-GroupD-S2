@@ -1,51 +1,54 @@
-import { createPublicClient } from '@/lib/supabase/public'
-import { getActiveTournament } from '@/lib/data'
-import { PageHeader, EmptyState, NoTournament } from '@/components/ui'
+import { loadContext, logIfError } from '@/lib/site'
 import { formatRupiah } from '@/lib/format'
+import { PageTitle, Empty, NoTournament } from '@/components/site/bits'
 
-export const metadata = { title: 'Prizepool' }
 export const dynamic = 'force-dynamic'
+export const metadata = { title: 'Prize Pool' }
 
-export default async function PrizepoolPage() {
-  const sb = createPublicClient()
-  const tournament = await getActiveTournament(sb)
-  if (!tournament) return <NoTournament />
+function medal(placement = '') {
+  const m = placement.match(/juara\s*(\d)/i)
+  return m ? `p${m[1]}` : ''
+}
 
-  const { data: prizes } = await sb
+export default async function PrizePage() {
+  const { sb, tournament: t } = await loadContext()
+  if (!t) return <NoTournament />
+
+  const { data, error } = await sb
     .from('prizes')
     .select('*')
-    .eq('tournament_id', tournament.id)
+    .eq('tournament_id', t.id)
     .order('sort_order')
     .order('created_at')
+  logIfError('prizes', error)
+  const prizes = data || []
 
   return (
-    <>
-      <PageHeader title="Prizepool" subtitle={tournament.name} />
-
-      {tournament.prizepool_total != null && (
-        <div className="card mb-6 bg-gradient-to-br from-ink-700 to-ink-800 p-8 text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-slate-400">Total Hadiah</p>
-          <p className="mt-3 text-4xl font-black tabular-nums text-brand sm:text-6xl">
-            {formatRupiah(tournament.prizepool_total)}
-          </p>
+    <div className="s-wrap">
+      <PageTitle title="Prize Pool" />
+      {t.prizepool_total ? (
+        <div className="s-total">
+          <span>Total hadiah</span>
+          <b>{formatRupiah(t.prizepool_total)}</b>
         </div>
-      )}
-
-      {prizes?.length ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {prizes.map((p, i) => (
-            <div key={p.id} className={`card p-5 ${i === 0 ? 'border-brand/50' : ''}`}>
-              <p className="text-sm font-bold uppercase tracking-wider text-brand">{p.placement}</p>
-              {p.amount != null && (
-                <p className="mt-2 text-2xl font-extrabold tabular-nums text-white">{formatRupiah(p.amount)}</p>
+      ) : null}
+      {prizes.length ? (
+        <div className="s-prizes">
+          {prizes.map((p) => (
+            <div key={p.id} className={`s-prize ${medal(p.placement)}`}>
+              <h3>{p.placement}</h3>
+              {p.amount !== null && p.amount !== undefined ? (
+                <div className="amt">{formatRupiah(p.amount)}</div>
+              ) : (
+                <div className="tbd">Akan diumumkan</div>
               )}
-              {p.description && <p className="mt-2 text-sm text-slate-400">{p.description}</p>}
+              {p.description && <p>{p.description}</p>}
             </div>
           ))}
         </div>
       ) : (
-        <EmptyState title="Informasi hadiah belum tersedia" text="Rincian hadiah akan tampil setelah admin menambahkannya." />
+        <Empty title="Informasi hadiah belum tersedia" text="Hadiah akan tampil setelah admin mengisinya." />
       )}
-    </>
+    </div>
   )
 }
